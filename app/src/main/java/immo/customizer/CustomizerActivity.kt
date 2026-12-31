@@ -849,14 +849,14 @@ open class CustomizerActivity : WidgetActivity() {
         backdrop: Int = backdropColor(), icon: Int = iconColor(),
     ) = PanelSettings.Material(activeDim, sliderDim, inactiveOpacity, backdropDepth, tile, bar, off, backdrop, icon)
 
-    private enum class ColorPart(val title: Int, val modes: List<Pair<Int, Int>>, val shade: Boolean) {
-        TILES(R.string.grid_part_tiles, listOf(PanelSettings.Material.STOCK to R.string.grid_color_original), false),
+    private enum class ColorPart(val title: Int, val modes: List<Pair<Int, Int>>) {
+        TILES(R.string.grid_part_tiles, listOf(PanelSettings.Material.STOCK to R.string.grid_color_original)),
         BARS(R.string.grid_part_bars, listOf(PanelSettings.Material.AUTO to R.string.grid_color_same,
-            PanelSettings.Material.STOCK to R.string.grid_color_original), false),
+            PanelSettings.Material.STOCK to R.string.grid_color_original)),
         ICONS(R.string.grid_part_icons, listOf(PanelSettings.Material.STOCK to R.string.grid_color_original,
-            PanelSettings.Material.AUTO to R.string.grid_color_contrast), true),
-        OFF(R.string.grid_part_off, listOf(PanelSettings.Material.STOCK to R.string.grid_color_original), true),
-        BACKDROP(R.string.grid_part_backdrop, listOf(PanelSettings.Material.STOCK to R.string.grid_color_original), true),
+            PanelSettings.Material.AUTO to R.string.grid_color_contrast)),
+        OFF(R.string.grid_part_off, listOf(PanelSettings.Material.STOCK to R.string.grid_color_original)),
+        BACKDROP(R.string.grid_part_backdrop, listOf(PanelSettings.Material.STOCK to R.string.grid_color_original)),
     }
 
     private fun PanelSettings.Material.color(part: ColorPart) = when (part) {
@@ -914,17 +914,16 @@ open class CustomizerActivity : WidgetActivity() {
             Box(Modifier.fillMaxWidth().padding(horizontal = 24.dp).height(10.dp).clip(RoundedCornerShape(5.dp))
                 .background(Brush.horizontalGradient((0..12).map { Color.hsv((it * 30f).coerceAtMost(359f), 1f, 1f) })))
             Slider(value = hsv[0], valueRange = 0f..359f, onValueChange = {
-                change(floatArrayOf(it, hsv[1].coerceAtLeast(0.05f), hsv[2].coerceAtLeast(0.05f)))
+                // Hue does nothing on a grey or on black, so start those from a visible color.
+                change(floatArrayOf(it, if (hsv[1] < 0.05f) 0.7f else hsv[1], if (hsv[2] < 0.05f) 1f else hsv[2]))
             }, onValueChangeFinished = { saveMaterial(material) },
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 6.dp))
             SettingsDivider(colors)
             ColorSlider(colors, stringResource(R.string.grid_color_saturation), hsv[1],
                 { change(floatArrayOf(hsv[0], it, hsv[2])) }) { saveMaterial(material) }
-            if (part.shade) {
-                SettingsDivider(colors)
-                ColorSlider(colors, stringResource(R.string.grid_color_value), hsv[2],
-                    { change(floatArrayOf(hsv[0], hsv[1], it)) }) { saveMaterial(material) }
-            }
+            SettingsDivider(colors)
+            ColorSlider(colors, stringResource(R.string.grid_color_value), hsv[2],
+                { change(floatArrayOf(hsv[0], hsv[1], it)) }) { saveMaterial(material) }
         }
     }
 
@@ -1251,7 +1250,8 @@ class CustomizerDetailActivity : CustomizerActivity()
 
 private val SWATCHES = intArrayOf(
     0xff5a5f, 0xff9f43, 0xffd93b, 0x6bd66b, 0x3ed6c5, 0x4da3ff,
-    0x7a6bff, 0xc77dff, 0xff7ac6, 0xc8a27a, 0x8fa3b8, 0xffffff,
+    0x7a6bff, 0xc77dff, 0xff7ac6, 0xc8a27a, 0xa4d65e,
+    0x000000, 0x2b2e35, 0x55595f, 0x8a8f98, 0xc4c8ce, 0xffffff,
 )
 
 private fun opaque(rgb: Int) = Color(0xff000000.toInt() or rgb)
