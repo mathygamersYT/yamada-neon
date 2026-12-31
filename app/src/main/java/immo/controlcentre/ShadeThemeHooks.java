@@ -29,10 +29,17 @@ final class ShadeThemeHooks {
 
     private static final class ThemeState {
         volatile PanelSettings.ShadeTheme theme;
+        volatile PanelSettings.Material material;
         volatile long restoreTilesUntil;
 
         ThemeState(SharedPreferences settings) {
             theme = selectedTheme(settings);
+            material = selectedMaterial(settings);
+        }
+
+        boolean dark(Object stockDark) {
+            return theme == PanelSettings.ShadeTheme.SYSTEM ? Boolean.TRUE.equals(stockDark)
+                    : theme == PanelSettings.ShadeTheme.DARK;
         }
     }
 
@@ -51,11 +58,17 @@ final class ShadeThemeHooks {
                     boolean inactive = method.getName().equals("getSeekBarInactiveBlurConfig")
                             || method.getName().equals("getSepInactiveBlurConfig")
                             || method.getName().equals("getScenarioInactiveBlurConfig");
+                    boolean activeTile = method.getName().equals("getSepActiveBlurConfig");
+                    boolean activeSlider = method.getName().equals("getSeekBarActiveBlurConfig");
                     installed.add(module.hook(method).intercept(chain -> {
                         PanelSettings.ShadeTheme theme = state.theme;
+                        PanelSettings.Material material = state.material;
                         Object stock = applyTheme(chain, 0, theme);
-                        return inactive && glass != null && theme != PanelSettings.ShadeTheme.SYSTEM
-                                ? glass.tile(stock, theme) : stock;
+                        if (glass == null) return stock;
+                        if (activeTile) return glass.active(stock, material, material.activeDim());
+                        if (activeSlider) return glass.active(stock, material, material.sliderDim());
+                        return inactive && (theme != PanelSettings.ShadeTheme.SYSTEM || material.inactiveOpacity() != 100)
+                                ? glass.tile(stock, state.dark(chain.getArg(0)), material.inactiveOpacity()) : stock;
                     }));
                 }
             }
@@ -100,6 +113,7 @@ final class ShadeThemeHooks {
                 hooks.add(module.hook(update).intercept(chain -> {
                     Object result = chain.proceed();
                     if (state.theme != PanelSettings.ShadeTheme.SYSTEM
+                            || !state.material.equals(PanelSettings.Material.DEFAULT)
                             || SystemClock.uptimeMillis() < state.restoreTilesUntil) {
                         main.removeCallbacks(refresh);
                         main.post(refresh);
@@ -172,12 +186,16 @@ final class ShadeThemeHooks {
             }
         }
 
-        Object tile(Object stock, PanelSettings.ShadeTheme theme) {
-            if (!multi.isInstance(stock)) return stock;
+        private static int scaleAlpha(int color, int percent) {
+            int scaled = Math.min(255, (color >>> 24) * percent / 100);
+            return scaled << 24 | color & 0xffffff;
+        }
+
+        /** Covers the firmware's white glass with the chosen tone; a zero dim without tint keeps the stock material. */
+        Object active(Object stock, PanelSettings.Material material, int dim) {
+            if (dim == 0 && material.tint() == 0 || !multi.isInstance(stock)) return stock;
             try {
-                boolean dark = theme == PanelSettings.ShadeTheme.DARK;
-                Object foreground = shader.newInstance(5, dark ? 0x66262626 : 0x4d8c8c8c,
-                        2, dark ? 0x66383838 : 0x80b2b2b2);
+                Object foreground = shader.newInstance(5, 0x7de6e6e6, 2, 0xe6000000 | material.activeRgb(dim));
                 return multiCopy.invoke(stock, foreground, background.invoke(stock), scale.invoke(stock),
                         alpha.invoke(stock), placeholder.invoke(stock));
             } catch (ReflectiveOperationException | RuntimeException unavailable) {
@@ -185,11 +203,23 @@ final class ShadeThemeHooks {
             }
         }
 
-        Object backdrop(Object stock, PanelSettings.ShadeTheme theme) {
+        Object tile(Object stock, boolean dark, int opacity) {
+            if (!multi.isInstance(stock)) return stock;
+            try {
+                Object foreground = shader.newInstance(5, scaleAlpha(dark ? 0x66262626 : 0x4d8c8c8c, opacity),
+                        2, scaleAlpha(dark ? 0x66383838 : 0x80b2b2b2, opacity));
+                return multiCopy.invoke(stock, foreground, background.invoke(stock), scale.invoke(stock),
+                        alpha.invoke(stock), placeholder.invoke(stock));
+            } catch (ReflectiveOperationException | RuntimeException unavailable) {
+                return stock;
+            }
+        }
+
+        Object backdrop(Object stock, PanelSettings.ShadeTheme theme, int depth) {
             if (!single.isInstance(stock)) return stock;
             try {
                 boolean dark = theme == PanelSettings.ShadeTheme.DARK;
-                Object shaderColors = shader.newInstance(5, dark ? 0xa6000000 : 0x56000000,
+                Object shaderColors = shader.newInstance(5, scaleAlpha(dark ? 0xa6000000 : 0x56000000, depth),
                         2, dark ? 0x33999999 : 0x88afbac5);
                 Object themed = singleCopy.invoke(stock, shaderColors);
                 setScale.invoke(themed, scale.invoke(stock));
@@ -216,6 +246,7 @@ final class ShadeThemeHooks {
         private Runnable finishMirrorPulse;
         private long retryAt;
         private PanelSettings.ShadeTheme applied;
+        private PanelSettings.Material appliedMaterial;
         private Boolean stockNight;
         private boolean configurationNightAtOverride;
 
@@ -254,11 +285,15 @@ final class ShadeThemeHooks {
 
         boolean refresh(Configuration configuration) {
             PanelSettings.ShadeTheme theme = selectedTheme(settings);
+            PanelSettings.Material material = selectedMaterial(settings);
             state.theme = theme;
-            if (theme == applied) return false;
+            state.material = material;
+            if (theme == applied && material.equals(appliedMaterial)) return false;
             if (SystemClock.uptimeMillis() < retryAt) return false;
-            if (applied == null && theme == PanelSettings.ShadeTheme.SYSTEM) {
+            if (applied == null && theme == PanelSettings.ShadeTheme.SYSTEM
+                    && material.equals(PanelSettings.Material.DEFAULT)) {
                 applied = theme;
+                appliedMaterial = material;
                 return false;
             }
             if (theme == PanelSettings.ShadeTheme.SYSTEM) {
@@ -298,6 +333,7 @@ final class ShadeThemeHooks {
                 }
                 if (sameNight) rebuildBlurBuilders();
                 applied = theme;
+                appliedMaterial = material;
                 if (theme == PanelSettings.ShadeTheme.SYSTEM) stockNight = null;
                 refreshBackdrop.run();
                 ControlCentreModule.moduleLog(Log.INFO, ControlCentreModule.TAG,
@@ -316,7 +352,7 @@ final class ShadeThemeHooks {
         }
 
         boolean awaitingApply() {
-            return state.theme != applied;
+            return state.theme != applied || !state.material.equals(appliedMaterial);
         }
 
         private void rebuildBlurBuilders() throws ReflectiveOperationException {
@@ -395,7 +431,7 @@ final class ShadeThemeHooks {
         hooks.add(module.hook(mix).intercept(chain -> {
             PanelSettings.ShadeTheme theme = backdropTheme.get();
             Object stock = applyTheme(chain, 2, theme);
-            return glass != null && theme != null ? glass.backdrop(stock, theme) : stock;
+            return glass != null && theme != null ? glass.backdrop(stock, theme, state.material.backdropDepth()) : stock;
         }));
         hooks.add(module.hook(getMix).intercept(chain -> {
             PanelSettings.ShadeTheme theme = state.theme;
@@ -445,6 +481,17 @@ final class ShadeThemeHooks {
             // Use the firmware theme if remote preferences are unavailable.
         }
         return PanelSettings.ShadeTheme.SYSTEM;
+    }
+
+    private static PanelSettings.Material selectedMaterial(SharedPreferences settings) {
+        try {
+            if (PanelSettings.moduleEnabled(settings) && settings.getBoolean(PanelSettings.ENABLED, false)) {
+                return PanelSettings.readMaterial(settings);
+            }
+        } catch (RuntimeException unavailable) {
+            // Keep the firmware material if remote preferences are unavailable.
+        }
+        return PanelSettings.Material.DEFAULT;
     }
 
     private static Object applyTheme(Chain chain, int index, PanelSettings.ShadeTheme theme) throws Throwable {

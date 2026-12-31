@@ -22,8 +22,8 @@ internal class WidgetCalendarView(context: Context) : View(context) {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER }
     private val ptSerif by lazy {
         runCatching {
-            val assets = if (context.packageName == "immo.yamada") context.assets
-            else context.createPackageContext("immo.yamada", 0).assets
+            val assets = if (context.packageName == BuildConfig.APPLICATION_ID) context.assets
+            else context.createPackageContext(BuildConfig.APPLICATION_ID, 0).assets
             Typeface.createFromAsset(assets, "fonts/PTSerif-Bold.ttf")
         }.getOrElse { Typeface.create("serif", Typeface.BOLD) }
     }

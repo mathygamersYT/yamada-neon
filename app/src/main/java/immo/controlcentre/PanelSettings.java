@@ -67,6 +67,77 @@ public final class PanelSettings {
     public static final List<String> RAIL_ICONS = List.of("heart", "music", "signal", "star", "home", "dot");
     /** Panels whose rail mark can be chosen: the main panel and the four extra panels. */
     public static final int RAIL_ICON_PAGES = 5;
+    /** Tone of the tile material: "activeDim,sliderDim,tint,inactiveOpacity,backdropDepth". */
+    static final String MATERIAL = "tile_material";
+    static final String HIDE_TILE_NAMES = "hide_tile_names";
+
+    /**
+     * Percentages for the glass material. Dims go from 0 (firmware white) to 70; opacity and depth use 100 for the
+     * stock look. {@code tint} indexes {@link #TINTS}.
+     */
+    public record Material(int activeDim, int sliderDim, int tint, int inactiveOpacity, int backdropDepth) {
+        public static final Material DEFAULT = new Material(0, 0, 0, 100, 100);
+        /** Neutral, blue, green, amber, pink, violet. */
+        static final int[] TINTS = {0xffffff, 0xcfe0ff, 0xd0f2d8, 0xffe3b8, 0xffd3e0, 0xe2d6ff};
+
+        public Material {
+            activeDim = bounded(activeDim, 0, 70);
+            sliderDim = bounded(sliderDim, 0, 70);
+            tint = tint < 0 || tint >= TINTS.length ? 0 : tint;
+            inactiveOpacity = bounded(inactiveOpacity, 40, 200);
+            backdropDepth = bounded(backdropDepth, 40, 150);
+        }
+
+        private static int bounded(int value, int low, int high) { return Math.max(low, Math.min(high, value)); }
+
+        static Material parse(String stored) {
+            String[] fields = stored == null ? new String[0] : stored.split(",");
+            if (fields.length != 5) return DEFAULT;
+            try {
+                return new Material(Integer.parseInt(fields[0].trim()), Integer.parseInt(fields[1].trim()),
+                        Integer.parseInt(fields[2].trim()), Integer.parseInt(fields[3].trim()),
+                        Integer.parseInt(fields[4].trim()));
+            } catch (NumberFormatException invalid) {
+                return DEFAULT;
+            }
+        }
+
+        String format() {
+            return activeDim + "," + sliderDim + "," + tint + "," + inactiveOpacity + "," + backdropDepth;
+        }
+
+        /** Opaque RGB for an active surface dimmed by {@code dim} percent, with the chosen tint. */
+        int activeRgb(int dim) {
+            int color = TINTS[tint];
+            int red = (color >> 16 & 255) * (100 - dim) / 100;
+            int green = (color >> 8 & 255) * (100 - dim) / 100;
+            int blue = (color & 255) * (100 - dim) / 100;
+            return red << 16 | green << 8 | blue;
+        }
+    }
+
+    static Material readMaterial(SharedPreferences preferences) {
+        return Material.parse(preferences.getString(MATERIAL, ""));
+    }
+
+    public static Material material(Context context) { return readMaterial(local(context)); }
+
+    public static boolean setMaterial(Context context, Material material) {
+        if (!local(context).edit().putString(MATERIAL, material.format()).commit()) return false;
+        publishLater(context, false);
+        return true;
+    }
+
+    public static boolean configuredHideTileNames(Context context) {
+        return local(context).getBoolean(HIDE_TILE_NAMES, false);
+    }
+
+    public static boolean setHideTileNames(Context context, boolean hide) {
+        if (!local(context).edit().putBoolean(HIDE_TILE_NAMES, hide).commit()) return false;
+        publishLater(context, false);
+        return true;
+    }
+
     private static final String RADIUS_FORMAT = "radius,";
     // 900 is divisible by both the old 90-degree scale and the 100-percent scale.
     private static final int MAX_RADIUS = 900;
@@ -158,7 +229,7 @@ public final class PanelSettings {
     }
 
     public static boolean resetAppearance(Context context) {
-        if (!local(context).edit().remove(APPEARANCE).commit()) return false;
+        if (!local(context).edit().remove(APPEARANCE).remove(MATERIAL).commit()) return false;
         publishLater(context, false);
         return true;
     }
@@ -336,11 +407,15 @@ public final class PanelSettings {
             String railIcons = formatRailIcons(configuredRailIcons(context));
             String appearance = local(context).getString(APPEARANCE, "");
             ShadeTheme shadeTheme = configuredShadeTheme(context);
+            String material = material(context).format();
+            boolean hideNames = configuredHideTileNames(context);
             if (!preferences.contains(ENABLED) || preferences.getBoolean(ENABLED, false) != enabled
                     || moduleEnabled(preferences) != moduleEnabled
                     || preferences.getInt(CASCADE, DEFAULT_CASCADE) != cascade
                     || !appearance.equals(preferences.getString(APPEARANCE, ""))
                     || ShadeTheme.read(preferences) != shadeTheme
+                    || !material.equals(readMaterial(preferences).format())
+                    || preferences.getBoolean(HIDE_TILE_NAMES, false) != hideNames
                     || preferences.getBoolean(WIDE_FOLDERS, false) != wideFolders
                     || preferences.getBoolean(WHITE_WIDE_TILES, false) != whiteWideTiles
                     || preferences.getBoolean(PAGE_RAIL, false) != pageRail
@@ -351,7 +426,8 @@ public final class PanelSettings {
                         .putString(APPEARANCE, appearance).putBoolean(WIDE_FOLDERS, wideFolders)
                         .putBoolean(WHITE_WIDE_TILES, whiteWideTiles).putBoolean(PAGE_RAIL, pageRail)
                         .putBoolean(LOCK_SCREEN_ACTIONS, lockScreenActions)
-                        .putString(PAGE_RAIL_ICONS, railIcons).putString(SHADE_THEME, shadeTheme.settingValue()).commit()) {
+                        .putString(PAGE_RAIL_ICONS, railIcons).putString(SHADE_THEME, shadeTheme.settingValue())
+                        .putString(MATERIAL, material).putBoolean(HIDE_TILE_NAMES, hideNames).commit()) {
                     Log.w(ControlCentreModule.TAG, "Unable to publish grid settings to LSPosed");
                 }
             }

@@ -43,7 +43,7 @@ internal class ColorOsWidgets(
         .getConstructor(View::class.java, card, String::class.java, int, int, int)
     private val definitionDefaults = arrayOf<Any>(
         0, 0, "Lockery", "@${R.drawable.ic_lockery}", "", "", "", // Identity and labels
-        10, 0, "immo.yamada", "", 1, false, -1, "", // Size and category
+        10, 0, BuildConfig.APPLICATION_ID, "", 1, false, -1, "", // Size and category
         64, 0, 0, "", "", 0, 0, -1, "", "", // Lock screen placement
         0, 0L, "", 0, false, "", // Service and intent
         "", "", "", "", 0, "", false, true, // Renderer metadata

@@ -513,6 +513,7 @@ open class CustomizerActivity : WidgetActivity() {
                     var whiteWideTiles by rememberSaveable { mutableStateOf(PanelSettings.configuredWhiteWideTiles(this@CustomizerActivity)) }
                     var lockScreenActions by rememberSaveable { mutableStateOf(PanelSettings.configuredLockScreenActions(this@CustomizerActivity)) }
                     var pageRail by rememberSaveable { mutableStateOf(PanelSettings.configuredPageRail(this@CustomizerActivity)) }
+                    var hideNames by rememberSaveable { mutableStateOf(PanelSettings.configuredHideTileNames(this@CustomizerActivity)) }
                     var railIconsExpanded by rememberSaveable { mutableStateOf(false) }
                     var railIcons by remember { mutableStateOf(PanelSettings.configuredRailIcons(this@CustomizerActivity)) }
                     var shadeTheme by rememberSaveable { mutableStateOf(PanelSettings.configuredShadeTheme(this@CustomizerActivity)) }
@@ -555,6 +556,14 @@ open class CustomizerActivity : WidgetActivity() {
                             whiteWideTiles = checked
                             saveSetting({ PanelSettings.setWhiteWideTiles(applicationContext, checked) }) {
                                 if (whiteWideTiles == checked) whiteWideTiles = PanelSettings.configuredWhiteWideTiles(applicationContext)
+                            }
+                        }
+                        SettingsDivider(colors)
+                        SettingsToggle(stringResource(R.string.grid_hide_names),
+                            stringResource(R.string.grid_hide_names_help), hideNames) { checked ->
+                            hideNames = checked
+                            saveSetting({ PanelSettings.setHideTileNames(applicationContext, checked) }) {
+                                if (hideNames == checked) hideNames = PanelSettings.configuredHideTileNames(applicationContext)
                             }
                         }
                         SettingsDivider(colors)
@@ -687,6 +696,7 @@ open class CustomizerActivity : WidgetActivity() {
     @Composable
     private fun GridAppearance(colors: SettingsColors) {
         var appearance by remember { mutableStateOf(PanelSettings.appearance(this)) }
+        var material by remember { mutableStateOf(PanelSettings.material(this)) }
         val numberFormat = remember(resources.configuration.locales[0]) {
             java.text.NumberFormat.getNumberInstance(resources.configuration.locales[0]).apply {
                 maximumFractionDigits = 1
@@ -697,6 +707,33 @@ open class CustomizerActivity : WidgetActivity() {
             saveSetting({ PanelSettings.setAppearance(applicationContext, requested) }) {
                 if (appearance == requested) appearance = PanelSettings.appearance(applicationContext)
             }
+        }
+        fun saveMaterial(requested: PanelSettings.Material) {
+            material = requested
+            saveSetting({ PanelSettings.setMaterial(applicationContext, requested) }) {
+                if (material == requested) material = PanelSettings.material(applicationContext)
+            }
+        }
+        SettingsGroup(colors, stringResource(R.string.grid_material)) {
+            MaterialSlider(colors, stringResource(R.string.grid_active_dim), material.activeDim(), 0, 70,
+                { material = material.copyWith(activeDim = it) }) { saveMaterial(material) }
+            SettingsDivider(colors)
+            MaterialSlider(colors, stringResource(R.string.grid_slider_dim), material.sliderDim(), 0, 70,
+                { material = material.copyWith(sliderDim = it) }) { saveMaterial(material) }
+            SettingsDivider(colors)
+            OverlayDropdownMenu(
+                colors, stringResource(R.string.grid_active_tint), SettingsIcon.COLOR_SCHEME,
+                listOf(R.string.grid_tint_neutral, R.string.grid_tint_blue, R.string.grid_tint_green,
+                    R.string.grid_tint_amber, R.string.grid_tint_pink, R.string.grid_tint_violet).map { stringResource(it) },
+                selected = material.tint(),
+            ) { saveMaterial(material.copyWith(tint = it)) }
+            SettingsDivider(colors)
+            MaterialSlider(colors, stringResource(R.string.grid_inactive_opacity), material.inactiveOpacity(), 40, 200,
+                { material = material.copyWith(inactiveOpacity = it) }) { saveMaterial(material) }
+            SettingsDivider(colors)
+            MaterialSlider(colors, stringResource(R.string.grid_backdrop_depth), material.backdropDepth(), 40, 150,
+                { material = material.copyWith(backdropDepth = it) },
+                stringResource(R.string.grid_backdrop_depth_help)) { saveMaterial(material) }
         }
         SettingsGroup(colors, stringResource(R.string.grid_corners)) {
             listOf("1×1", "2×1", "1×2", "2×2", "4×1", "4×2").forEachIndexed { index, size ->
@@ -737,13 +774,36 @@ open class CustomizerActivity : WidgetActivity() {
         SettingsGroup(colors) {
             SettingsRow(colors, stringResource(R.string.grid_reset_appearance), onClick = {
                 val previous = appearance
+                val previousMaterial = material
+                material = PanelSettings.Material.DEFAULT
                 val defaults = PanelSettings.defaultAppearance()
                 appearance = defaults
                 saveSetting({ PanelSettings.resetAppearance(applicationContext) }) {
                     if (appearance == defaults) appearance = previous
+                    if (material == PanelSettings.Material.DEFAULT) material = previousMaterial
                 }
             })
         }
+    }
+
+    private fun PanelSettings.Material.copyWith(
+        activeDim: Int = activeDim(), sliderDim: Int = sliderDim(), tint: Int = tint(),
+        inactiveOpacity: Int = inactiveOpacity(), backdropDepth: Int = backdropDepth(),
+    ) = PanelSettings.Material(activeDim, sliderDim, tint, inactiveOpacity, backdropDepth)
+
+    /** A percentage slider in steps of five. */
+    @Composable
+    private fun MaterialSlider(
+        colors: SettingsColors, title: String, value: Int, low: Int, high: Int,
+        onChange: (Int) -> Unit, summary: String? = null, onFinished: () -> Unit,
+    ) {
+        SettingsRow(colors, title, summary, value = stringResource(R.string.grid_scale_percent, value))
+        Slider(
+            value = value.toFloat(), valueRange = low.toFloat()..high.toFloat(), steps = (high - low) / 5 - 1,
+            onValueChange = { onChange((it / 5).roundToInt() * 5) },
+            onValueChangeFinished = onFinished,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 6.dp),
+        )
     }
 
     @Composable

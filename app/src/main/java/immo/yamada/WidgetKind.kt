@@ -17,10 +17,18 @@ internal enum class WidgetKind(
     APP_SHORTCUT(0x4C4F4350, "app_shortcut", 10, R.string.app_shortcut, "App shortcut", "Приложение", "应用快捷方式", "앱 바로가기");
 
     val url = "lockery://immo.yamada/$key"
+    private val spanishLabel get() = when (this) {
+        PHOTO -> "Foto"
+        TEXT -> "Texto propio"
+        COLLAGE -> "Collage de fotos"
+        CALENDAR -> "Calendario"
+        APP_SHORTCUT -> "Acceso directo"
+    }
     val wide get() = colorOsSize == 5
 
     fun systemLabel(language: String) = when (language) {
         "ru" -> russianLabel
+        "es" -> spanishLabel
         "zh" -> chineseLabel
         "ko" -> koreanLabel
         else -> englishLabel

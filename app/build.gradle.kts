@@ -7,11 +7,11 @@ android {
     namespace = "immo.yamada"
     compileSdk = 37
     defaultConfig {
-        applicationId = "immo.yamada"
+        applicationId = "es.akiiwii.yamada"
         minSdk = 33
         targetSdk = 37
-        versionCode = 200
-        versionName = "1.0.180"
+        versionCode = 201
+        versionName = "1.0.180-aki.1"
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -19,6 +19,7 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 }
 

@@ -16,7 +16,7 @@ import java.text.Collator
 internal data class LaunchableApp(val packageName: String, val label: String)
 
 internal object WidgetLaunch {
-    private const val LOCKERY = "immo.yamada"
+    private const val LOCKERY = BuildConfig.APPLICATION_ID
 
     fun apps(context: Context): List<LaunchableApp> {
         val manager = context.packageManager
@@ -99,6 +99,6 @@ internal object WidgetLaunch {
         packageName.takeIf { it.isNotEmpty() }?.let(manager::getLaunchIntentForPackage) ?: lockery()
 
     private fun lockery() = Intent("immo.yamada.action.EDIT_WIDGETS")
-        .setComponent(ComponentName(LOCKERY, "$LOCKERY.MainActivity"))
+        .setComponent(ComponentName(LOCKERY, "immo.yamada.MainActivity"))
         .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP)
 }

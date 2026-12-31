@@ -148,6 +148,7 @@ final class PanelSession implements ViewTreeObserver.OnPreDrawListener {
     private final Context storage;
     private PanelSettings.Appearance appearance = PanelSettings.defaultAppearance();
     private boolean wideFolders;
+    private boolean hideTileNames;
     private boolean whiteWideTiles;
     private boolean lockScreenActions;
     private final TileGrid grid;
@@ -235,7 +236,8 @@ final class PanelSession implements ViewTreeObserver.OnPreDrawListener {
                     || PanelSettings.APPEARANCE.equals(key) || PanelSettings.WIDE_FOLDERS.equals(key)
                     || PanelSettings.WHITE_WIDE_TILES.equals(key) || PanelSettings.LOCK_SCREEN_ACTIONS.equals(key)
                     || PanelSettings.PAGE_RAIL.equals(key)
-                    || PanelSettings.PAGE_RAIL_ICONS.equals(key) || PanelSettings.SHADE_THEME.equals(key)) {
+                    || PanelSettings.PAGE_RAIL_ICONS.equals(key) || PanelSettings.SHADE_THEME.equals(key)
+                    || PanelSettings.MATERIAL.equals(key) || PanelSettings.HIDE_TILE_NAMES.equals(key)) {
                 root.removeCallbacks(applySettings);
                 root.post(applySettings);
             }
@@ -259,6 +261,7 @@ final class PanelSession implements ViewTreeObserver.OnPreDrawListener {
             openingCascade = Math.max(0, Math.min(200, settings.getInt(PanelSettings.CASCADE, 100))) / 100f;
             appearance = PanelSettings.readAppearance(settings);
             wideFolders = settings.getBoolean(PanelSettings.WIDE_FOLDERS, false);
+            hideTileNames = settings.getBoolean(PanelSettings.HIDE_TILE_NAMES, false);
             whiteWideTiles = settings.getBoolean(PanelSettings.WHITE_WIDE_TILES, false);
             lockScreenActions = settings.getBoolean(PanelSettings.LOCK_SCREEN_ACTIONS, PanelSettings.DEFAULT_LOCK_SCREEN_ACTIONS);
             shadeThemeRetries = 0;
@@ -399,7 +402,7 @@ final class PanelSession implements ViewTreeObserver.OnPreDrawListener {
     }
 
     private boolean stockTileNamesEnabled() {
-        if (api.tileNameFlow == null) return false;
+        if (hideTileNames || api.tileNameFlow == null) return false;
         try {
             return Boolean.TRUE.equals(api.tileNameValue.invoke(api.tileNameFlow));
         } catch (ReflectiveOperationException | RuntimeException unavailable) {
