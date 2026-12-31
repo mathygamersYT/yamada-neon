@@ -28,6 +28,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.Alignment
@@ -720,15 +723,19 @@ open class CustomizerActivity : WidgetActivity() {
         val style = styles.indexOf(material.activeDim()).takeIf { it >= 0 && material.activeDim() == material.sliderDim() }
         SettingsGroup(colors, stringResource(R.string.grid_white)) {
             Row(
-                Modifier.fillMaxWidth().padding(16.dp).clip(RoundedCornerShape(20.dp)).background(Color(0xff14161b))
+                Modifier.fillMaxWidth().padding(16.dp).clip(RoundedCornerShape(20.dp)).background(
+                    material.backdropColor().let { if (it < 0) Color(0xff14161b) else opaque(PanelSettings.Material.scale(it, 25)) })
                     .padding(horizontal = 20.dp, vertical = 16.dp),
                 horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically,
             ) {
-                val tile = Color(0xff000000.toInt() or material.tileRgb())
-                val bar = Color(0xff000000.toInt() or material.barRgb())
-                val off = Color.White.copy(alpha = 0.10f)
-                PreviewTile(tile, R.drawable.ic_rail_signal, Color(0xff0a66ff))
-                PreviewTile(tile, R.drawable.ic_rail_home, Color(0xff0a66ff))
+                val tile = opaque(material.tileRgb())
+                val bar = opaque(material.barRgb())
+                val icon = material.iconRgb().let { if (it < 0) Color(0xff0a66ff) else opaque(it) }
+                val off = material.offColor().let {
+                    if (it < 0) Color.White.copy(alpha = 0.10f) else opaque(PanelSettings.Material.scale(it, 45))
+                }
+                PreviewTile(tile, R.drawable.ic_rail_signal, icon)
+                PreviewTile(tile, R.drawable.ic_rail_home, icon)
                 PreviewTile(off, R.drawable.ic_rail_star, Color.White)
                 listOf(0.45f, 0.75f).forEach { level ->
                     Box(Modifier.size(38.dp, 84.dp).clip(RoundedCornerShape(19.dp)).background(off),
@@ -776,22 +783,8 @@ open class CustomizerActivity : WidgetActivity() {
             }
         }
         WhiteBrightness(colors)
+        MaterialColors(colors)
         SettingsGroup(colors, stringResource(R.string.grid_material)) {
-            OverlayDropdownMenu(
-                colors, stringResource(R.string.grid_active_tint), SettingsIcon.COLOR_SCHEME,
-                listOf(R.string.grid_tint_neutral, R.string.grid_tint_blue, R.string.grid_tint_green,
-                    R.string.grid_tint_amber, R.string.grid_tint_pink, R.string.grid_tint_violet).map { stringResource(it) },
-                selected = material.tint(),
-            ) { saveMaterial(material.copyWith(tint = it)) }
-            if (material.tint() != 0) {
-                SettingsDivider(colors)
-                MaterialSlider(colors, stringResource(R.string.grid_tint_strength), material.tintStrength(), 25, 300,
-                    { material = material.copyWith(tintStrength = it) }) { saveMaterial(material) }
-                SettingsDivider(colors)
-                SettingsToggle(stringResource(R.string.grid_tint_bars), stringResource(R.string.grid_tint_bars_help),
-                    material.tintBars()) { saveMaterial(material.copyWith(tintBars = it)) }
-            }
-            SettingsDivider(colors)
             MaterialSlider(colors, stringResource(R.string.grid_inactive_opacity), material.inactiveOpacity(), 40, 200,
                 { material = material.copyWith(inactiveOpacity = it) }) { saveMaterial(material) }
             SettingsDivider(colors)
@@ -851,10 +844,96 @@ open class CustomizerActivity : WidgetActivity() {
     }
 
     private fun PanelSettings.Material.copyWith(
-        activeDim: Int = activeDim(), sliderDim: Int = sliderDim(), tint: Int = tint(),
-        inactiveOpacity: Int = inactiveOpacity(), backdropDepth: Int = backdropDepth(),
-        tintStrength: Int = tintStrength(), tintBars: Boolean = tintBars(),
-    ) = PanelSettings.Material(activeDim, sliderDim, tint, inactiveOpacity, backdropDepth, tintStrength, tintBars)
+        activeDim: Int = activeDim(), sliderDim: Int = sliderDim(), inactiveOpacity: Int = inactiveOpacity(),
+        backdropDepth: Int = backdropDepth(), tile: Int = tileColor(), bar: Int = barColor(), off: Int = offColor(),
+        backdrop: Int = backdropColor(), icon: Int = iconColor(),
+    ) = PanelSettings.Material(activeDim, sliderDim, inactiveOpacity, backdropDepth, tile, bar, off, backdrop, icon)
+
+    private enum class ColorPart(val title: Int, val modes: List<Pair<Int, Int>>, val shade: Boolean) {
+        TILES(R.string.grid_part_tiles, listOf(PanelSettings.Material.STOCK to R.string.grid_color_original), false),
+        BARS(R.string.grid_part_bars, listOf(PanelSettings.Material.AUTO to R.string.grid_color_same,
+            PanelSettings.Material.STOCK to R.string.grid_color_original), false),
+        ICONS(R.string.grid_part_icons, listOf(PanelSettings.Material.STOCK to R.string.grid_color_original,
+            PanelSettings.Material.AUTO to R.string.grid_color_contrast), true),
+        OFF(R.string.grid_part_off, listOf(PanelSettings.Material.STOCK to R.string.grid_color_original), true),
+        BACKDROP(R.string.grid_part_backdrop, listOf(PanelSettings.Material.STOCK to R.string.grid_color_original), true),
+    }
+
+    private fun PanelSettings.Material.color(part: ColorPart) = when (part) {
+        ColorPart.TILES -> tileColor()
+        ColorPart.BARS -> barColor()
+        ColorPart.ICONS -> iconColor()
+        ColorPart.OFF -> offColor()
+        ColorPart.BACKDROP -> backdropColor()
+    }
+
+    private fun PanelSettings.Material.withColor(part: ColorPart, color: Int) = when (part) {
+        ColorPart.TILES -> copyWith(tile = color)
+        ColorPart.BARS -> copyWith(bar = color)
+        ColorPart.ICONS -> copyWith(icon = color)
+        ColorPart.OFF -> copyWith(off = color)
+        ColorPart.BACKDROP -> copyWith(backdrop = color)
+    }
+
+    @Composable
+    private fun MaterialColors(colors: SettingsColors) {
+        SettingsGroup(colors, stringResource(R.string.grid_colors)) {
+            var part by rememberSaveable { mutableStateOf(ColorPart.TILES) }
+            val stored = material.color(part)
+            OverlayDropdownMenu(colors, stringResource(R.string.grid_color_part), SettingsIcon.APPEARANCE,
+                ColorPart.entries.map { stringResource(it.title) }, selected = part.ordinal) { part = ColorPart.entries[it] }
+            SettingsDivider(colors)
+            OverlayDropdownMenu(colors, stringResource(R.string.grid_color), SettingsIcon.COLOR_SCHEME,
+                (part.modes.map { it.second } + R.string.grid_color_custom).map { stringResource(it) },
+                selected = part.modes.indexOfFirst { it.first == stored }.takeIf { it >= 0 } ?: part.modes.size) { index ->
+                val requested = part.modes.getOrNull(index)?.first ?: if (stored >= 0) stored else SWATCHES[5]
+                saveMaterial(material.withColor(part, requested))
+            }
+            if (stored < 0) return@SettingsGroup
+            // Hue and saturation are lost in greys, so the sliders keep their own position until another color is picked.
+            var hsv by remember(part) { mutableStateOf(hsvOf(stored)) }
+            if (hsv.toRgb() != stored && !sameColor(hsv.toRgb(), stored)) hsv = hsvOf(stored)
+            fun change(next: FloatArray) {
+                hsv = next
+                material = material.withColor(part, next.toRgb())
+            }
+            SettingsDivider(colors)
+            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                SWATCHES.toList().chunked(6).forEach { row ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        row.forEach { swatch ->
+                            Box(Modifier.size(42.dp).clip(CircleShape)
+                                .background(if (swatch == stored) colors.accent else Color.White.copy(alpha = 0.15f))
+                                .clickable { hsv = hsvOf(swatch); saveMaterial(material.withColor(part, swatch)) }
+                                .padding(if (swatch == stored) 4.dp else 1.dp).clip(CircleShape).background(opaque(swatch)))
+                        }
+                    }
+                }
+            }
+            SettingsRow(colors, stringResource(R.string.grid_color_hue), value = "${hsv[0].roundToInt()}°")
+            Box(Modifier.fillMaxWidth().padding(horizontal = 24.dp).height(10.dp).clip(RoundedCornerShape(5.dp))
+                .background(Brush.horizontalGradient((0..12).map { Color.hsv((it * 30f).coerceAtMost(359f), 1f, 1f) })))
+            Slider(value = hsv[0], valueRange = 0f..359f, onValueChange = {
+                change(floatArrayOf(it, hsv[1].coerceAtLeast(0.05f), hsv[2].coerceAtLeast(0.05f)))
+            }, onValueChangeFinished = { saveMaterial(material) },
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 6.dp))
+            SettingsDivider(colors)
+            ColorSlider(colors, stringResource(R.string.grid_color_saturation), hsv[1],
+                { change(floatArrayOf(hsv[0], it, hsv[2])) }) { saveMaterial(material) }
+            if (part.shade) {
+                SettingsDivider(colors)
+                ColorSlider(colors, stringResource(R.string.grid_color_value), hsv[2],
+                    { change(floatArrayOf(hsv[0], hsv[1], it)) }) { saveMaterial(material) }
+            }
+        }
+    }
+
+    @Composable
+    private fun ColorSlider(colors: SettingsColors, title: String, value: Float, onChange: (Float) -> Unit, onFinished: () -> Unit) {
+        SettingsRow(colors, title, value = stringResource(R.string.grid_scale_percent, (value * 100).roundToInt()))
+        Slider(value = value, valueRange = 0f..1f, onValueChange = onChange, onValueChangeFinished = onFinished,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 6.dp))
+    }
 
     /** A percentage slider in steps of five. */
     @Composable
@@ -1169,6 +1248,21 @@ open class CustomizerActivity : WidgetActivity() {
 }
 
 class CustomizerDetailActivity : CustomizerActivity()
+
+private val SWATCHES = intArrayOf(
+    0xff5a5f, 0xff9f43, 0xffd93b, 0x6bd66b, 0x3ed6c5, 0x4da3ff,
+    0x7a6bff, 0xc77dff, 0xff7ac6, 0xc8a27a, 0x8fa3b8, 0xffffff,
+)
+
+private fun opaque(rgb: Int) = Color(0xff000000.toInt() or rgb)
+
+private fun hsvOf(rgb: Int) = FloatArray(3).also { android.graphics.Color.colorToHSV(0xff000000.toInt() or rgb, it) }
+
+private fun FloatArray.toRgb() = android.graphics.Color.HSVToColor(this) and 0xffffff
+
+/** Whether two colors differ only by HSV rounding. */
+private fun sameColor(first: Int, second: Int) =
+    listOf(16, 8, 0).all { kotlin.math.abs((first shr it and 255) - (second shr it and 255)) <= 2 }
 
 private fun railIconLabel(icon: String): Int = when (icon) {
     "heart" -> R.string.grid_page_rail_icon_heart

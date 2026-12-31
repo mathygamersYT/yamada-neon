@@ -67,8 +67,10 @@ final class ShadeThemeHooks {
                         if (glass == null) return stock;
                         if (activeTile) return glass.active(stock, material.tileRgb());
                         if (activeSlider) return glass.active(stock, material.barRgb());
-                        return inactive && (theme != PanelSettings.ShadeTheme.SYSTEM || material.inactiveOpacity() != 100)
-                                ? glass.tile(stock, state.dark(chain.getArg(0)), material.inactiveOpacity()) : stock;
+                        return inactive && (theme != PanelSettings.ShadeTheme.SYSTEM || material.inactiveOpacity() != 100
+                                        || material.offColor() >= 0)
+                                ? glass.tile(stock, state.dark(chain.getArg(0)), material.inactiveOpacity(),
+                                        material.offColor()) : stock;
                     }));
                 }
             }
@@ -91,6 +93,7 @@ final class ShadeThemeHooks {
                     "Control centre backdrop theme is unavailable", unavailable);
         }
         installTileRefresh(module, loader, state, hooks);
+        installIconColor(module, loader, state, hooks);
         installSliderStrokeTheme(module, loader, state, hooks);
         installSliderTrackTheme(module, loader, state, hooks);
         try {
@@ -124,6 +127,31 @@ final class ShadeThemeHooks {
         } catch (ReflectiveOperationException | RuntimeException | LinkageError unavailable) {
             ControlCentreModule.moduleLog(Log.WARN, ControlCentreModule.TAG,
                     "Compact tile palette refresh is unavailable", unavailable);
+        }
+    }
+
+    /** Replaces only the active entry; inactive and unavailable icons keep the firmware colors. */
+    private static void installIconColor(ControlCentreModule module, ClassLoader loader,
+            ThemeState state, List<HookHandle> hooks) {
+        try {
+            Class<?> type = loader.loadClass("com.oplus.systemui.qs.base.res.model.TileIconColorState");
+            Method list = type.getMethod("getColorStateList", Integer.class);
+            Field states = ControlCentreModule.field(type, "states");
+            hooks.add(module.hook(list).intercept(chain -> {
+                Object stock = chain.proceed();
+                int color = state.material.iconRgb();
+                if (color < 0 || !(stock instanceof ColorStateList colors)
+                        || !(states.get(chain.getThisObject()) instanceof int[][] specs) || specs.length == 0) return stock;
+                int[] values = new int[specs.length];
+                for (int i = 0; i < specs.length; i++) {
+                    values[i] = colors.getColorForState(specs[i], colors.getDefaultColor());
+                }
+                values[0] = 0xff000000 | color;
+                return new ColorStateList(specs, values);
+            }));
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError unavailable) {
+            ControlCentreModule.moduleLog(Log.WARN, ControlCentreModule.TAG,
+                    "Active icon color is unavailable", unavailable);
         }
     }
 
@@ -203,11 +231,13 @@ final class ShadeThemeHooks {
             }
         }
 
-        Object tile(Object stock, boolean dark, int opacity) {
+        // Measured on device: tiles take their hue from the second shader layer, the backdrop from the first.
+        Object tile(Object stock, boolean dark, int opacity, int color) {
             if (!multi.isInstance(stock)) return stock;
             try {
                 Object foreground = shader.newInstance(5, scaleAlpha(dark ? 0x66262626 : 0x4d8c8c8c, opacity),
-                        2, scaleAlpha(dark ? 0x66383838 : 0x80b2b2b2, opacity));
+                        2, scaleAlpha(color < 0 ? dark ? 0x66383838 : 0x80b2b2b2
+                                : 0xcc000000 | PanelSettings.Material.scale(color, dark ? 45 : 100), opacity));
                 return multiCopy.invoke(stock, foreground, background.invoke(stock), scale.invoke(stock),
                         alpha.invoke(stock), placeholder.invoke(stock));
             } catch (ReflectiveOperationException | RuntimeException unavailable) {
@@ -215,12 +245,13 @@ final class ShadeThemeHooks {
             }
         }
 
-        Object backdrop(Object stock, PanelSettings.ShadeTheme theme, int depth) {
+        Object backdrop(Object stock, PanelSettings.ShadeTheme theme, int depth, int color) {
             if (!single.isInstance(stock)) return stock;
             try {
                 boolean dark = theme == PanelSettings.ShadeTheme.DARK;
-                Object shaderColors = shader.newInstance(5, scaleAlpha(dark ? 0xa6000000 : 0x56000000, depth),
-                        2, dark ? 0x33999999 : 0x88afbac5);
+                Object shaderColors = shader.newInstance(5, color < 0 ? scaleAlpha(dark ? 0xa6000000 : 0x56000000, depth)
+                                : scaleAlpha(0xa6000000, depth) | PanelSettings.Material.scale(color, dark ? 35 : 85),
+                        2, dark ? 0x33999999 : color < 0 ? 0x88afbac5 : 0x33afbac5);
                 Object themed = singleCopy.invoke(stock, shaderColors);
                 setScale.invoke(themed, scale.invoke(stock));
                 setAlpha.invoke(themed, alpha.invoke(stock));
@@ -431,7 +462,7 @@ final class ShadeThemeHooks {
         hooks.add(module.hook(mix).intercept(chain -> {
             PanelSettings.ShadeTheme theme = backdropTheme.get();
             Object stock = applyTheme(chain, 2, theme);
-            return glass != null && theme != null ? glass.backdrop(stock, theme, state.material.backdropDepth()) : stock;
+            return glass != null && theme != null ? glass.backdrop(stock, theme, state.material.backdropDepth(), state.material.backdropColor()) : stock;
         }));
         hooks.add(module.hook(getMix).intercept(chain -> {
             PanelSettings.ShadeTheme theme = state.theme;

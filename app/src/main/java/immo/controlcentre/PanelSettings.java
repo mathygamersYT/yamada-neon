@@ -67,63 +67,91 @@ public final class PanelSettings {
     public static final List<String> RAIL_ICONS = List.of("heart", "music", "signal", "star", "home", "dot");
     /** Panels whose rail mark can be chosen: the main panel and the four extra panels. */
     public static final int RAIL_ICON_PAGES = 5;
-    /** Tone of the tile material: "activeDim,sliderDim,tint,inactiveOpacity,backdropDepth,tintStrength,tintBars". */
+    /**
+     * Glass material: "activeDim,sliderDim,inactiveOpacity,backdropDepth,tile,bar,off,backdrop,icon". Older builds
+     * stored five or seven fields with an indexed tint, which {@link Material#parse} still reads.
+     */
     static final String MATERIAL = "tile_material";
     static final String HIDE_TILE_NAMES = "hide_tile_names";
 
     /**
-     * Percentages for the glass material. Dims go from 0 (firmware white) to 80; opacity and depth use 100 for the
-     * stock look. {@code tint} indexes {@link #TINTS}.
+     * Dims go from 0 (firmware white) to 80; opacity and depth use 100 for the stock look. Colors are 0xRRGGBB or one
+     * of the negative markers.
      */
-    public record Material(int activeDim, int sliderDim, int tint, int inactiveOpacity, int backdropDepth,
-                           int tintStrength, boolean tintBars) {
-        /** Neutral, blue, green, amber, pink, violet. */
-        static final int[] TINTS = {0xffffff, 0xcfe0ff, 0xd0f2d8, 0xffe3b8, 0xffd3e0, 0xe2d6ff};
-        /** Declared after TINTS: the constructor reads that array. */
-        public static final Material DEFAULT = new Material(0, 0, 0, 100, 100, 100, true);
+    public record Material(int activeDim, int sliderDim, int inactiveOpacity, int backdropDepth,
+                           int tileColor, int barColor, int offColor, int backdropColor, int iconColor) {
+        /** Keep the firmware color. */
+        public static final int STOCK = -1;
+        /** Bars: follow the tiles. Icons: black or white, whichever reads better on the tile. */
+        public static final int AUTO = -2;
+        public static final Material DEFAULT = new Material(0, 0, 100, 100, STOCK, AUTO, STOCK, STOCK, STOCK);
+        private static final int[] LEGACY_TINTS = {0xffffff, 0xcfe0ff, 0xd0f2d8, 0xffe3b8, 0xffd3e0, 0xe2d6ff};
 
         public Material {
             activeDim = bounded(activeDim, 0, 80);
             sliderDim = bounded(sliderDim, 0, 80);
-            tint = tint < 0 || tint >= TINTS.length ? 0 : tint;
             inactiveOpacity = bounded(inactiveOpacity, 40, 200);
             backdropDepth = bounded(backdropDepth, 40, 150);
-            tintStrength = bounded(tintStrength, 25, 300);
+            tileColor = color(tileColor, STOCK);
+            barColor = color(barColor, AUTO);
+            offColor = color(offColor, STOCK);
+            backdropColor = color(backdropColor, STOCK);
+            iconColor = color(iconColor, AUTO);
         }
 
         private static int bounded(int value, int low, int high) { return Math.max(low, Math.min(high, value)); }
 
+        private static int color(int value, int lowestMarker) {
+            return value < 0 ? Math.max(value, lowestMarker) : value & 0xffffff;
+        }
+
         static Material parse(String stored) {
             String[] fields = stored == null ? new String[0] : stored.split(",");
-            if (fields.length != 5 && fields.length != 7) return DEFAULT;
+            if (fields.length != 5 && fields.length != 7 && fields.length != 9) return DEFAULT;
             try {
-                return new Material(Integer.parseInt(fields[0].trim()), Integer.parseInt(fields[1].trim()),
-                        Integer.parseInt(fields[2].trim()), Integer.parseInt(fields[3].trim()),
-                        Integer.parseInt(fields[4].trim()),
-                        fields.length == 7 ? Integer.parseInt(fields[5].trim()) : DEFAULT.tintStrength,
-                        fields.length != 7 || !fields[6].trim().equals("0"));
+                int[] n = new int[fields.length];
+                for (int i = 0; i < n.length; i++) n[i] = Integer.parseInt(fields[i].trim());
+                if (n.length == 9) return new Material(n[0], n[1], n[2], n[3], n[4], n[5], n[6], n[7], n[8]);
+                int tint = STOCK;
+                if (n[2] > 0 && n[2] < LEGACY_TINTS.length) {
+                    int strength = n.length == 7 ? n[5] : 100;
+                    tint = 0;
+                    for (int shift = 16; shift >= 0; shift -= 8) {
+                        int value = LEGACY_TINTS[n[2]] >> shift & 255;
+                        tint |= bounded(255 - (255 - value) * strength / 100, 0, 255) << shift;
+                    }
+                }
+                boolean tintBars = n.length != 7 || n[6] != 0;
+                return new Material(n[0], n[1], n[3], n[4], tint, tintBars ? AUTO : STOCK, STOCK, STOCK, STOCK);
             } catch (NumberFormatException invalid) {
                 return DEFAULT;
             }
         }
 
         String format() {
-            return activeDim + "," + sliderDim + "," + tint + "," + inactiveOpacity + "," + backdropDepth
-                    + "," + tintStrength + "," + (tintBars ? 1 : 0);
+            return activeDim + "," + sliderDim + "," + inactiveOpacity + "," + backdropDepth + "," + tileColor + ","
+                    + barColor + "," + offColor + "," + backdropColor + "," + iconColor;
         }
 
-        public int tileRgb() { return rgb(activeDim, true); }
-
-        public int barRgb() { return rgb(sliderDim, tintBars); }
-
-        /** RGB for an active surface dimmed by {@code dim} percent, with the chosen tint when {@code tinted}. */
-        private int rgb(int dim, boolean tinted) {
-            int color = tinted ? TINTS[tint] : 0xffffff;
-            return channel(color >> 16 & 255, dim) << 16 | channel(color >> 8 & 255, dim) << 8 | channel(color & 255, dim);
+        /** {@code color} at {@code percent} of its brightness. */
+        public static int scale(int color, int percent) {
+            return (color >> 16 & 255) * percent / 100 << 16 | (color >> 8 & 255) * percent / 100 << 8
+                    | (color & 255) * percent / 100;
         }
 
-        private int channel(int value, int dim) {
-            return Math.max(0, 255 - (255 - value) * tintStrength / 100) * (100 - dim) / 100;
+        public int tileRgb() { return scale(tileColor < 0 ? 0xffffff : tileColor, 100 - activeDim); }
+
+        public int barRgb() {
+            int color = barColor == AUTO ? tileColor : barColor;
+            return scale(color < 0 ? 0xffffff : color, 100 - sliderDim);
+        }
+
+        /** Icon color on active tiles, or {@link #STOCK}. */
+        public int iconRgb() {
+            if (iconColor != AUTO) return iconColor;
+            int tile = tileRgb();
+            int luma = ((tile >> 16 & 255) * 299 + (tile >> 8 & 255) * 587 + (tile & 255) * 114) / 1000;
+            return luma > 125 ? 0x101216 : 0xffffff;
         }
     }
 

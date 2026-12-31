@@ -483,6 +483,13 @@ final class NativeTile implements TileSource {
         View badge = resizeBadge(renderer);
         if (badge == null) return;
         try {
+            badge.getClass().getMethod("onIconTintUpdate").invoke(badge);
+        } catch (NoSuchMethodException stockIcon) {
+            // This icon does not take its color from the shared palette.
+        } catch (ReflectiveOperationException | RuntimeException unavailable) {
+            Log.d(ControlCentreModule.TAG, "Unable to refresh the tile icon color", unavailable);
+        }
+        try {
             badge.getClass().getMethod("onIconDrawableUpdate", boolean.class).invoke(badge, false);
         } catch (NoSuchMethodException stockBadge) {
             // Badges without their own material have nothing to rebuild.
