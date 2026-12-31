@@ -76,9 +76,10 @@ public final class PanelSettings {
      * stock look. {@code tint} indexes {@link #TINTS}.
      */
     public record Material(int activeDim, int sliderDim, int tint, int inactiveOpacity, int backdropDepth) {
-        public static final Material DEFAULT = new Material(0, 0, 0, 100, 100);
         /** Neutral, blue, green, amber, pink, violet. */
         static final int[] TINTS = {0xffffff, 0xcfe0ff, 0xd0f2d8, 0xffe3b8, 0xffd3e0, 0xe2d6ff};
+        /** Declared after TINTS: the constructor reads that array. */
+        public static final Material DEFAULT = new Material(0, 0, 0, 100, 100);
 
         public Material {
             activeDim = bounded(activeDim, 0, 70);

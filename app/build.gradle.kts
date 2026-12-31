@@ -7,7 +7,7 @@ android {
     namespace = "immo.yamada"
     compileSdk = 37
     defaultConfig {
-        applicationId = "es.akiiwii.yamada"
+        applicationId = "immo.yamada"
         minSdk = 33
         targetSdk = 37
         versionCode = 201

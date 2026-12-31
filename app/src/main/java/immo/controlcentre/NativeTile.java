@@ -479,6 +479,16 @@ final class NativeTile implements TileSource {
         } catch (ReflectiveOperationException | RuntimeException unavailable) {
             Log.d(ControlCentreModule.TAG, "Unable to refresh compact tile material", unavailable);
         }
+        // Wide tiles paint their active colour on the round badge, which the call above leaves untouched.
+        View badge = resizeBadge(renderer);
+        if (badge == null) return;
+        try {
+            badge.getClass().getMethod("onIconDrawableUpdate", boolean.class).invoke(badge, false);
+        } catch (NoSuchMethodException stockBadge) {
+            // Badges without their own material have nothing to rebuild.
+        } catch (ReflectiveOperationException | RuntimeException unavailable) {
+            Log.d(ControlCentreModule.TAG, "Unable to refresh the tile badge material", unavailable);
+        }
     }
 
     View createCompactSurface() {
