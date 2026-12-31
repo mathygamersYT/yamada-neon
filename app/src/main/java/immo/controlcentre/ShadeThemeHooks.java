@@ -65,8 +65,8 @@ final class ShadeThemeHooks {
                         PanelSettings.Material material = state.material;
                         Object stock = applyTheme(chain, 0, theme);
                         if (glass == null) return stock;
-                        if (activeTile) return glass.active(stock, material, material.activeDim());
-                        if (activeSlider) return glass.active(stock, material, material.sliderDim());
+                        if (activeTile) return glass.active(stock, material.tileRgb());
+                        if (activeSlider) return glass.active(stock, material.barRgb());
                         return inactive && (theme != PanelSettings.ShadeTheme.SYSTEM || material.inactiveOpacity() != 100)
                                 ? glass.tile(stock, state.dark(chain.getArg(0)), material.inactiveOpacity()) : stock;
                     }));
@@ -192,10 +192,10 @@ final class ShadeThemeHooks {
         }
 
         /** Covers the firmware's white glass with the chosen tone; a zero dim without tint keeps the stock material. */
-        Object active(Object stock, PanelSettings.Material material, int dim) {
-            if (dim == 0 && material.tint() == 0 || !multi.isInstance(stock)) return stock;
+        Object active(Object stock, int rgb) {
+            if (rgb == 0xffffff || !multi.isInstance(stock)) return stock;
             try {
-                Object foreground = shader.newInstance(5, 0x7de6e6e6, 2, 0xe6000000 | material.activeRgb(dim));
+                Object foreground = shader.newInstance(5, 0x7de6e6e6, 2, 0xe6000000 | rgb);
                 return multiCopy.invoke(stock, foreground, background.invoke(stock), scale.invoke(stock),
                         alpha.invoke(stock), placeholder.invoke(stock));
             } catch (ReflectiveOperationException | RuntimeException unavailable) {

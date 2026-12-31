@@ -67,53 +67,63 @@ public final class PanelSettings {
     public static final List<String> RAIL_ICONS = List.of("heart", "music", "signal", "star", "home", "dot");
     /** Panels whose rail mark can be chosen: the main panel and the four extra panels. */
     public static final int RAIL_ICON_PAGES = 5;
-    /** Tone of the tile material: "activeDim,sliderDim,tint,inactiveOpacity,backdropDepth". */
+    /** Tone of the tile material: "activeDim,sliderDim,tint,inactiveOpacity,backdropDepth,tintStrength,tintBars". */
     static final String MATERIAL = "tile_material";
     static final String HIDE_TILE_NAMES = "hide_tile_names";
 
     /**
-     * Percentages for the glass material. Dims go from 0 (firmware white) to 70; opacity and depth use 100 for the
+     * Percentages for the glass material. Dims go from 0 (firmware white) to 80; opacity and depth use 100 for the
      * stock look. {@code tint} indexes {@link #TINTS}.
      */
-    public record Material(int activeDim, int sliderDim, int tint, int inactiveOpacity, int backdropDepth) {
+    public record Material(int activeDim, int sliderDim, int tint, int inactiveOpacity, int backdropDepth,
+                           int tintStrength, boolean tintBars) {
         /** Neutral, blue, green, amber, pink, violet. */
         static final int[] TINTS = {0xffffff, 0xcfe0ff, 0xd0f2d8, 0xffe3b8, 0xffd3e0, 0xe2d6ff};
         /** Declared after TINTS: the constructor reads that array. */
-        public static final Material DEFAULT = new Material(0, 0, 0, 100, 100);
+        public static final Material DEFAULT = new Material(0, 0, 0, 100, 100, 100, true);
 
         public Material {
-            activeDim = bounded(activeDim, 0, 70);
-            sliderDim = bounded(sliderDim, 0, 70);
+            activeDim = bounded(activeDim, 0, 80);
+            sliderDim = bounded(sliderDim, 0, 80);
             tint = tint < 0 || tint >= TINTS.length ? 0 : tint;
             inactiveOpacity = bounded(inactiveOpacity, 40, 200);
             backdropDepth = bounded(backdropDepth, 40, 150);
+            tintStrength = bounded(tintStrength, 25, 300);
         }
 
         private static int bounded(int value, int low, int high) { return Math.max(low, Math.min(high, value)); }
 
         static Material parse(String stored) {
             String[] fields = stored == null ? new String[0] : stored.split(",");
-            if (fields.length != 5) return DEFAULT;
+            if (fields.length != 5 && fields.length != 7) return DEFAULT;
             try {
                 return new Material(Integer.parseInt(fields[0].trim()), Integer.parseInt(fields[1].trim()),
                         Integer.parseInt(fields[2].trim()), Integer.parseInt(fields[3].trim()),
-                        Integer.parseInt(fields[4].trim()));
+                        Integer.parseInt(fields[4].trim()),
+                        fields.length == 7 ? Integer.parseInt(fields[5].trim()) : DEFAULT.tintStrength,
+                        fields.length != 7 || !fields[6].trim().equals("0"));
             } catch (NumberFormatException invalid) {
                 return DEFAULT;
             }
         }
 
         String format() {
-            return activeDim + "," + sliderDim + "," + tint + "," + inactiveOpacity + "," + backdropDepth;
+            return activeDim + "," + sliderDim + "," + tint + "," + inactiveOpacity + "," + backdropDepth
+                    + "," + tintStrength + "," + (tintBars ? 1 : 0);
         }
 
-        /** Opaque RGB for an active surface dimmed by {@code dim} percent, with the chosen tint. */
-        int activeRgb(int dim) {
-            int color = TINTS[tint];
-            int red = (color >> 16 & 255) * (100 - dim) / 100;
-            int green = (color >> 8 & 255) * (100 - dim) / 100;
-            int blue = (color & 255) * (100 - dim) / 100;
-            return red << 16 | green << 8 | blue;
+        public int tileRgb() { return rgb(activeDim, true); }
+
+        public int barRgb() { return rgb(sliderDim, tintBars); }
+
+        /** RGB for an active surface dimmed by {@code dim} percent, with the chosen tint when {@code tinted}. */
+        private int rgb(int dim, boolean tinted) {
+            int color = tinted ? TINTS[tint] : 0xffffff;
+            return channel(color >> 16 & 255, dim) << 16 | channel(color >> 8 & 255, dim) << 8 | channel(color & 255, dim);
+        }
+
+        private int channel(int value, int dim) {
+            return Math.max(0, 255 - (255 - value) * tintStrength / 100) * (100 - dim) / 100;
         }
     }
 

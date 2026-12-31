@@ -122,8 +122,8 @@
     <string name="grid_page_rail_icon_home">Home</string>
     <string name="grid_page_rail_icon_dot">Dot</string>
     <string name="grid_material">Tone and glass</string>
-    <string name="grid_active_dim">Darken active tiles</string>
-    <string name="grid_slider_dim">Darken brightness and volume bars</string>
+    <string name="grid_active_dim">Button brightness</string>
+    <string name="grid_slider_dim">Brightness and volume bars</string>
     <string name="grid_active_tint">Active tile tint</string>
     <string name="grid_tint_neutral">Neutral</string>
     <string name="grid_tint_blue">Blue</string>
@@ -136,4 +136,14 @@
     <string name="grid_backdrop_depth_help">Needs the Dark or Light control centre theme</string>
     <string name="grid_hide_names">Hide tile names</string>
     <string name="grid_hide_names_help">Remove the text under 1×1 tiles</string>
+    <string name="grid_white">White brightness</string>
+    <string name="grid_white_style">Quick style</string>
+    <string name="grid_white_original">Original</string>
+    <string name="grid_white_soft">Soft</string>
+    <string name="grid_white_medium">Medium</string>
+    <string name="grid_white_night">Night</string>
+    <string name="grid_white_custom">Custom</string>
+    <string name="grid_tint_strength">Tint strength</string>
+    <string name="grid_tint_bars">Tint the bars too</string>
+    <string name="grid_tint_bars_help">Apply the tint to the brightness and volume bars</string>
 </resources>

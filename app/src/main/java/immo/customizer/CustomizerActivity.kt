@@ -26,6 +26,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -522,6 +528,7 @@ open class CustomizerActivity : WidgetActivity() {
                             stringResource(R.string.enable_grid), stringResource(R.string.enable_grid_help), gridEnabled,
                             onChange = ::updateGridEnabled)
                     }
+                    WhiteBrightness(colors)
                     SettingsGroup(colors) {
                         SettingsRow(colors, stringResource(R.string.grid_appearance),
                             stringResource(R.string.grid_appearance_help), icon = SettingsIcon.APPEARANCE,
@@ -693,10 +700,70 @@ open class CustomizerActivity : WidgetActivity() {
         }
     }
 
+    /** Shared by the control centre page and its appearance page, so neither can save a stale copy. */
+    private val materialState by lazy { mutableStateOf(PanelSettings.material(this)) }
+    private var material: PanelSettings.Material
+        get() = materialState.value
+        set(value) { materialState.value = value }
+
+    private fun saveMaterial(requested: PanelSettings.Material) {
+        material = requested
+        saveSetting({ PanelSettings.setMaterial(applicationContext, requested) }) {
+            if (material == requested) material = PanelSettings.material(applicationContext)
+        }
+    }
+
+    /** Brightness of the firmware's white surfaces, with a preview that follows the finger. */
+    @Composable
+    private fun WhiteBrightness(colors: SettingsColors) {
+        val styles = listOf(0, 25, 45, 65)
+        val style = styles.indexOf(material.activeDim()).takeIf { it >= 0 && material.activeDim() == material.sliderDim() }
+        SettingsGroup(colors, stringResource(R.string.grid_white)) {
+            Row(
+                Modifier.fillMaxWidth().padding(16.dp).clip(RoundedCornerShape(20.dp)).background(Color(0xff14161b))
+                    .padding(horizontal = 20.dp, vertical = 16.dp),
+                horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically,
+            ) {
+                val tile = Color(0xff000000.toInt() or material.tileRgb())
+                val bar = Color(0xff000000.toInt() or material.barRgb())
+                val off = Color.White.copy(alpha = 0.10f)
+                PreviewTile(tile, R.drawable.ic_rail_signal, Color(0xff0a66ff))
+                PreviewTile(tile, R.drawable.ic_rail_home, Color(0xff0a66ff))
+                PreviewTile(off, R.drawable.ic_rail_star, Color.White)
+                listOf(0.45f, 0.75f).forEach { level ->
+                    Box(Modifier.size(38.dp, 84.dp).clip(RoundedCornerShape(19.dp)).background(off),
+                        contentAlignment = Alignment.BottomCenter) {
+                        Box(Modifier.fillMaxWidth().fillMaxHeight(level).background(bar))
+                    }
+                }
+            }
+            MaterialSlider(colors, stringResource(R.string.grid_active_dim), 100 - material.activeDim(), 20, 100,
+                { material = material.copyWith(activeDim = 100 - it) }) { saveMaterial(material) }
+            SettingsDivider(colors)
+            MaterialSlider(colors, stringResource(R.string.grid_slider_dim), 100 - material.sliderDim(), 20, 100,
+                { material = material.copyWith(sliderDim = 100 - it) }) { saveMaterial(material) }
+            SettingsDivider(colors)
+            OverlayDropdownMenu(
+                colors, stringResource(R.string.grid_white_style), SettingsIcon.APPEARANCE,
+                listOf(R.string.grid_white_original, R.string.grid_white_soft, R.string.grid_white_medium,
+                    R.string.grid_white_night, R.string.grid_white_custom).map { stringResource(it) },
+                selected = style ?: styles.size,
+            ) { index ->
+                styles.getOrNull(index)?.let { saveMaterial(material.copyWith(activeDim = it, sliderDim = it)) }
+            }
+        }
+    }
+
+    @Composable
+    private fun PreviewTile(background: Color, icon: Int, tint: Color) {
+        Box(Modifier.size(50.dp).clip(CircleShape).background(background), contentAlignment = Alignment.Center) {
+            Icon(painterResource(icon), null, Modifier.size(24.dp), tint = tint)
+        }
+    }
+
     @Composable
     private fun GridAppearance(colors: SettingsColors) {
         var appearance by remember { mutableStateOf(PanelSettings.appearance(this)) }
-        var material by remember { mutableStateOf(PanelSettings.material(this)) }
         val numberFormat = remember(resources.configuration.locales[0]) {
             java.text.NumberFormat.getNumberInstance(resources.configuration.locales[0]).apply {
                 maximumFractionDigits = 1
@@ -708,25 +775,22 @@ open class CustomizerActivity : WidgetActivity() {
                 if (appearance == requested) appearance = PanelSettings.appearance(applicationContext)
             }
         }
-        fun saveMaterial(requested: PanelSettings.Material) {
-            material = requested
-            saveSetting({ PanelSettings.setMaterial(applicationContext, requested) }) {
-                if (material == requested) material = PanelSettings.material(applicationContext)
-            }
-        }
+        WhiteBrightness(colors)
         SettingsGroup(colors, stringResource(R.string.grid_material)) {
-            MaterialSlider(colors, stringResource(R.string.grid_active_dim), material.activeDim(), 0, 70,
-                { material = material.copyWith(activeDim = it) }) { saveMaterial(material) }
-            SettingsDivider(colors)
-            MaterialSlider(colors, stringResource(R.string.grid_slider_dim), material.sliderDim(), 0, 70,
-                { material = material.copyWith(sliderDim = it) }) { saveMaterial(material) }
-            SettingsDivider(colors)
             OverlayDropdownMenu(
                 colors, stringResource(R.string.grid_active_tint), SettingsIcon.COLOR_SCHEME,
                 listOf(R.string.grid_tint_neutral, R.string.grid_tint_blue, R.string.grid_tint_green,
                     R.string.grid_tint_amber, R.string.grid_tint_pink, R.string.grid_tint_violet).map { stringResource(it) },
                 selected = material.tint(),
             ) { saveMaterial(material.copyWith(tint = it)) }
+            if (material.tint() != 0) {
+                SettingsDivider(colors)
+                MaterialSlider(colors, stringResource(R.string.grid_tint_strength), material.tintStrength(), 25, 300,
+                    { material = material.copyWith(tintStrength = it) }) { saveMaterial(material) }
+                SettingsDivider(colors)
+                SettingsToggle(stringResource(R.string.grid_tint_bars), stringResource(R.string.grid_tint_bars_help),
+                    material.tintBars()) { saveMaterial(material.copyWith(tintBars = it)) }
+            }
             SettingsDivider(colors)
             MaterialSlider(colors, stringResource(R.string.grid_inactive_opacity), material.inactiveOpacity(), 40, 200,
                 { material = material.copyWith(inactiveOpacity = it) }) { saveMaterial(material) }
@@ -789,7 +853,8 @@ open class CustomizerActivity : WidgetActivity() {
     private fun PanelSettings.Material.copyWith(
         activeDim: Int = activeDim(), sliderDim: Int = sliderDim(), tint: Int = tint(),
         inactiveOpacity: Int = inactiveOpacity(), backdropDepth: Int = backdropDepth(),
-    ) = PanelSettings.Material(activeDim, sliderDim, tint, inactiveOpacity, backdropDepth)
+        tintStrength: Int = tintStrength(), tintBars: Boolean = tintBars(),
+    ) = PanelSettings.Material(activeDim, sliderDim, tint, inactiveOpacity, backdropDepth, tintStrength, tintBars)
 
     /** A percentage slider in steps of five. */
     @Composable

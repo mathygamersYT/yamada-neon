@@ -122,8 +122,8 @@
     <string name="grid_page_rail_icon_home">Casa</string>
     <string name="grid_page_rail_icon_dot">Punto</string>
     <string name="grid_material">Tono y vidrio</string>
-    <string name="grid_active_dim">Oscurecer botones encendidos</string>
-    <string name="grid_slider_dim">Oscurecer barras de brillo y volumen</string>
+    <string name="grid_active_dim">Brillo de los botones</string>
+    <string name="grid_slider_dim">Brillo de las barras de brillo y volumen</string>
     <string name="grid_active_tint">Tinte de lo encendido</string>
     <string name="grid_tint_neutral">Neutro</string>
     <string name="grid_tint_blue">Azul</string>
@@ -136,4 +136,14 @@
     <string name="grid_backdrop_depth_help">Necesita el tema Oscuro o Claro del centro de control</string>
     <string name="grid_hide_names">Ocultar nombres de botones</string>
     <string name="grid_hide_names_help">Quita el texto que va bajo los botones 1×1</string>
+    <string name="grid_white">Brillo del blanco</string>
+    <string name="grid_white_style">Estilo rápido</string>
+    <string name="grid_white_original">Original</string>
+    <string name="grid_white_soft">Suave</string>
+    <string name="grid_white_medium">Medio</string>
+    <string name="grid_white_night">Noche</string>
+    <string name="grid_white_custom">Personalizado</string>
+    <string name="grid_tint_strength">Intensidad del tinte</string>
+    <string name="grid_tint_bars">Teñir también las barras</string>
+    <string name="grid_tint_bars_help">Aplica el tinte a las barras de brillo y volumen</string>
 </resources>
