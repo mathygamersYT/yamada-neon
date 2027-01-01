@@ -1,5 +1,5 @@
 <resources>
-    <string name="customizer_name" translatable="false">Yamada Aki</string>
+    <string name="customizer_name" translatable="false">Yamada Neon</string>
     <string name="customizer_description">Control centre and lock screen customization for ColorOS.</string>
     <string name="customizer_home">Home</string>
     <string name="customizer_modules">Tweaks</string>

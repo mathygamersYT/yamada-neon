@@ -1,12 +1,12 @@
-# Yamada
+# Yamada Neon
 
 [Русский](README.ru.md)
 
 LSPosed module for the ColorOS Control Centre and lock screen.
 
-[Download APK](https://github.com/immorgue/immo.yamada/releases/latest)
+[Original Yamada APK](https://github.com/immorgue/immo.yamada/releases/latest)
 
-> **Yamada Aki** is a personal fork of [immorgue/immo.yamada](https://github.com/immorgue/immo.yamada), based on `v1.0.180`. All credit for the module goes to its authors. Report problems with the additions below in this fork, not upstream.
+> **Yamada Neon** is a personal fork of [immorgue/immo.yamada](https://github.com/immorgue/immo.yamada), based on `v1.0.180`. All credit for the module goes to its authors. Report problems with the additions below in this fork, not upstream.
 
 ## Added in this fork
 
