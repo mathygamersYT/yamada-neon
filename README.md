@@ -26,7 +26,7 @@ The screens come from a real device; the phone frames are mockups. The carrier n
 | **Sand** | `#D8C3A5` | `#75654F` | `#8A7355` |
 | **Rosewood** | `#C9A3A0` | `#745250` | `#7D5654` |
 
-<img src="docs/themes.gif" alt="The Control Centre changing between themes" width="300" align="right">
+<p align="center"><img src="docs/themes.gif" alt="The Control Centre changing between themes" width="280"></p>
 
 ## Original or Neon?
 
@@ -47,8 +47,6 @@ The screens come from a real device; the phone frames are mockups. The carrier n
 Everything in the first three rows is the work of the original project. If you don't need the color options, use the original.
 
 Brightness and volume icons keep their own colors, and background colors need the Dark or Light Control Centre theme.
-
-<br clear="right">
 
 ## Credits
 
