@@ -6,6 +6,18 @@ LSPosed module for the ColorOS Control Centre and lock screen.
 
 [Download APK](https://github.com/immorgue/immo.yamada/releases/latest)
 
+> **Yamada Aki** is a personal fork of [immorgue/immo.yamada](https://github.com/immorgue/immo.yamada), based on `v1.0.180`. All credit for the module goes to its authors. Report problems with the additions below in this fork, not upstream.
+
+## Added in this fork
+
+- Brightness of the white on active tiles and on the brightness and volume bars, with a live preview and quick styles.
+- Colors for active tiles, bars, active icons, inactive tiles and the backdrop: swatches, hue, saturation and lightness. Icons can also pick black or white automatically.
+- Inactive tile opacity and background darkness.
+- Option to hide tile names.
+- Spanish translation.
+
+Builds of this fork are signed with a different key than the original and share its package name, so Android normally asks you to uninstall one before installing the other. Restart System UI after every update.
+
 ## Features
 
 - Move and resize Control Centre tiles using the pencil menu.
