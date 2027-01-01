@@ -31,10 +31,17 @@ final class ShadeThemeHooks {
         volatile PanelSettings.ShadeTheme theme;
         volatile PanelSettings.Material material;
         volatile long restoreTilesUntil;
+        /** Set once this process has used a custom active color. */
+        volatile boolean recolored;
 
         ThemeState(SharedPreferences settings) {
             theme = selectedTheme(settings);
             material = selectedMaterial(settings);
+            noteColor();
+        }
+
+        void noteColor() {
+            if (material.tileRgb() != 0xffffff || material.barRgb() != 0xffffff) recolored = true;
         }
 
         boolean dark(Object stockDark) {
@@ -65,8 +72,8 @@ final class ShadeThemeHooks {
                         PanelSettings.Material material = state.material;
                         Object stock = applyTheme(chain, 0, theme);
                         if (glass == null) return stock;
-                        if (activeTile) return glass.active(stock, material.tileRgb());
-                        if (activeSlider) return glass.active(stock, material.barRgb());
+                        if (activeTile) return glass.active(stock, material.tileRgb(), state.recolored);
+                        if (activeSlider) return glass.active(stock, material.barRgb(), state.recolored);
                         return inactive && (theme != PanelSettings.ShadeTheme.SYSTEM || material.inactiveOpacity() != 100
                                         || material.offColor() >= 0)
                                 ? glass.tile(stock, state.dark(chain.getArg(0)), material.inactiveOpacity(),
@@ -140,8 +147,16 @@ final class ShadeThemeHooks {
             hooks.add(module.hook(list).intercept(chain -> {
                 Object stock = chain.proceed();
                 int color = state.material.iconRgb();
-                if (color < 0 || !(stock instanceof ColorStateList colors)
+                if (!(stock instanceof ColorStateList colors)
                         || !(states.get(chain.getThisObject()) instanceof int[][] specs) || specs.length == 0) return stock;
+                if (color < 0) {
+                    // A SystemUI started with dark tiles keeps white stock icons, unreadable once the tiles are light.
+                    int active = colors.getColorForState(specs[0], colors.getDefaultColor());
+                    if (!state.recolored || !PanelSettings.Material.light(state.material.tileRgb())
+                            || !PanelSettings.Material.light(active)) return stock;
+                    color = chain.getArg(0) instanceof Integer own && own != 0 && !PanelSettings.Material.light(own)
+                            ? own & 0xffffff : 0x101216;
+                }
                 int[] values = new int[specs.length];
                 for (int i = 0; i < specs.length; i++) {
                     values[i] = colors.getColorForState(specs[i], colors.getDefaultColor());
@@ -220,10 +235,15 @@ final class ShadeThemeHooks {
         }
 
         /** Covers the firmware's white glass with the chosen tone; a zero dim without tint keeps the stock material. */
-        Object active(Object stock, int rgb) {
-            if (rgb == 0xffffff || !multi.isInstance(stock)) return stock;
+        Object active(Object stock, int rgb, boolean recolored) {
+            boolean white = rgb == 0xffffff;
+            if (white && !recolored || !multi.isInstance(stock)) return stock;
             try {
-                Object foreground = shader.newInstance(5, 0x7de6e6e6, 2, 0xe6000000 | rgb);
+                Object foreground = white
+                        // SystemUI reuses the material it started with for an unchanged stock config. One alpha
+                        // step away from the firmware white forces a new one.
+                        ? shader.newInstance(5, 0x7de6e6e6, 3, 0x41cccccc)
+                        : shader.newInstance(5, 0x7de6e6e6, 2, 0xe6000000 | rgb);
                 return multiCopy.invoke(stock, foreground, background.invoke(stock), scale.invoke(stock),
                         alpha.invoke(stock), placeholder.invoke(stock));
             } catch (ReflectiveOperationException | RuntimeException unavailable) {
@@ -231,7 +251,7 @@ final class ShadeThemeHooks {
             }
         }
 
-        // Measured on device: tiles take their hue from the second shader layer, the backdrop from the first.
+        // Measured on device: the first shader layer only contributes lightness, the second multiplies in the hue.
         Object tile(Object stock, boolean dark, int opacity, int color) {
             if (!multi.isInstance(stock)) return stock;
             try {
@@ -250,8 +270,9 @@ final class ShadeThemeHooks {
             try {
                 boolean dark = theme == PanelSettings.ShadeTheme.DARK;
                 Object shaderColors = shader.newInstance(5, color < 0 ? scaleAlpha(dark ? 0xa6000000 : 0x56000000, depth)
-                                : scaleAlpha(0xa6000000, depth) | PanelSettings.Material.scale(color, dark ? 35 : 85),
-                        2, dark ? 0x33999999 : color < 0 ? 0x88afbac5 : 0x33afbac5);
+                                : 0xa6000000 | PanelSettings.Material.scale(0xffffff,
+                                        Math.min(100, (dark ? 32 : 85) * 100 / depth)),
+                        2, color < 0 ? dark ? 0x33999999 : 0x88afbac5 : 0xe6000000 | color);
                 Object themed = singleCopy.invoke(stock, shaderColors);
                 setScale.invoke(themed, scale.invoke(stock));
                 setAlpha.invoke(themed, alpha.invoke(stock));
@@ -319,6 +340,7 @@ final class ShadeThemeHooks {
             PanelSettings.Material material = selectedMaterial(settings);
             state.theme = theme;
             state.material = material;
+            state.noteColor();
             if (theme == applied && material.equals(appliedMaterial)) return false;
             if (SystemClock.uptimeMillis() < retryAt) return false;
             if (applied == null && theme == PanelSettings.ShadeTheme.SYSTEM

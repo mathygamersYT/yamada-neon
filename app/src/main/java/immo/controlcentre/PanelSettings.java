@@ -149,9 +149,12 @@ public final class PanelSettings {
         /** Icon color on active tiles, or {@link #STOCK}. */
         public int iconRgb() {
             if (iconColor != AUTO) return iconColor;
-            int tile = tileRgb();
-            int luma = ((tile >> 16 & 255) * 299 + (tile >> 8 & 255) * 587 + (tile & 255) * 114) / 1000;
-            return luma > 125 ? 0x101216 : 0xffffff;
+            return light(tileRgb()) ? 0x101216 : 0xffffff;
+        }
+
+        /** Whether dark content reads better than white on {@code color}. */
+        static boolean light(int color) {
+            return ((color >> 16 & 255) * 299 + (color >> 8 & 255) * 587 + (color & 255) * 114) / 1000 > 125;
         }
     }
 

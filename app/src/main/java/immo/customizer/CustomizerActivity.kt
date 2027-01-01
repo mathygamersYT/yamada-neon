@@ -1181,6 +1181,9 @@ open class CustomizerActivity : WidgetActivity() {
                 SettingsDivider(colors)
                 SettingsRow(colors, stringResource(R.string.dashboard_repository), icon = SettingsIcon.REPOSITORY,
                     onClick = { openDashboardLink("https://github.com/immorgue/immo.yamada") })
+                SettingsDivider(colors)
+                SettingsRow(colors, "Yamada Neon", icon = SettingsIcon.REPOSITORY,
+                    onClick = { openDashboardLink("https://github.com/mathygamersYT/yamada-neon") })
             }
         }
         item("version") {
